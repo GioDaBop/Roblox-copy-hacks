@@ -23,8 +23,9 @@ local OrionLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qanu
 local localPlayer = Players.LocalPlayer
 local isLegacyChat = TextChatService.ChatVersion == Enum.ChatVersion.LegacyChatService
 
-local targetUsername = ""
-local targetHumanoid = ""
+local targetUsername = nil
+local targetHumanoid = nil
+local target = nil
 
 local Window = OrionLib:MakeWindow({
     Name = "Copy player hacks",
@@ -60,7 +61,8 @@ local PlayerDropdown = MainTab:AddDropdown({
 	Options = GetPlayerNames(),
 	Callback = function(Value)
 		targetUsername = Value
-        targetHumanoid = Players[targetUsername].Character.Humanoid
+        target = Players[targetUsername].Character
+        targetHumanoid = target.Humanoid
 	end    
 })
 MainTab:AddButton({
@@ -144,6 +146,10 @@ else
     end)
 end
 
+local function unpackVector3(Vector3)
+	return Vector3.X, Vector3.Y, Vector3.Z
+end
+
 local function onRenderStepped()
     Chr = Workspace:FindFirstChild(Plr.Name)
     if OrionLib.Flags["CopyToggle"].Value then
@@ -158,11 +164,8 @@ local function onRenderStepped()
                     if obj then
                         Plr.Backpack[tool.Name].Parent = Chr
                     else
-                        for i,tool in pairs(Chr:GetChildren()) do
-                            if tool and tool:IsA("Tool") then
-                                tool.Parent = Plr.Backpack
-                            end
-                        end
+                        obj = tool:Clone()
+                        obj.Parent = Chr
                     end
                 else
                     for i,tool in pairs(Chr:GetChildren()) do
@@ -170,6 +173,31 @@ local function onRenderStepped()
                             tool.Parent = Plr.Backpack
                         end
                     end
+                end
+            end
+            local humanoid = game:GetService("Players").LocalPlayer.Character.Humanoid
+            if humanoid then
+                local animator = humanoid.Animator
+                local tracks = {}
+                for _, track in ipairs(targetHumanoid.Animator:GetPlayingAnimationTracks()) do
+                    table.insert(tracks, track.Animation.AnimationId)
+                end
+                for _, track in pairs(animator:GetPlayingAnimationTracks()) do
+                	if table.find(tracks, track.Animation.AnimationId) then return end
+                    track:Stop()
+                end
+            end
+            if targetHumanoid then
+                local animator = targetHumanoid.Animator
+                for _, track in pairs(animator:GetPlayingAnimationTracks()) do
+                    local animation = Instance.new("Animation")
+                    animation.AnimationId = track.Animation.AnimationId
+                    local player = game:GetService("Players").LocalPlayer.Character
+                    local animator = player.Humanoid.Animator
+                    local track = animator:LoadAnimation(animation)
+                    track:Play()
+                    task.wait()
+                    animation:Destroy()
                 end
             end
         end
